@@ -17,7 +17,8 @@ When a team deletes a GitHub Pages site, a Heroku app, an S3 bucket or a Shopify
 - **Two detection modes** — HTTP body signatures of deleted resources, plus dangling (NXDOMAIN) CNAME detection for services where a non-resolving target is itself the signal.
 - **Careful matching** — label-boundary CNAME suffix matching, so `user.github.io` matches GitHub Pages but `notgithub.io` does not.
 - **Three report formats** — terminal, JSON and Markdown (Markdown includes a results table and per-finding remediation).
-- **Zero dependencies** — standard library only; DNS and HTTP layers are injectable, so the classifier is fully unit-tested offline.
+- **Real CNAME lookups** — CNAMEs are resolved with a genuine DNS CNAME query (dnspython), not the standard library's `gethostbyname_ex()` aliases, which hide CNAMEs the resolver does not expose. If the DNS query fails at the transport level it falls back to the stdlib aliases as a best-effort answer.
+- **One small dependency** — dnspython only; DNS and HTTP layers are injectable, so the classifier is fully unit-tested offline.
 
 ## Installation
 

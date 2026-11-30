@@ -1,6 +1,7 @@
 """Dataset integrity, report rendering and CLI tests for takeover-check."""
 
 import json
+import socket
 
 import pytest
 
@@ -143,3 +144,84 @@ def test_cli_subdomains_from_file(monkeypatch, tmp_path, capsys):
 def test_cli_no_targets_errors():
     with pytest.raises(SystemExit):
         cli.main([])
+
+
+# --- SystemResolver: real CNAME via dnspython, stdlib fallback -------------
+
+class _FakeTarget:
+    """Mimics a dnspython CNAME rdata's .target name object."""
+
+    def __init__(self, text):
+        self._text = text
+
+    def to_text(self):
+        return self._text
+
+
+class _FakeRdata:
+    """Stands in for a dnspython CNAME rdata: has a .target name."""
+
+    def __init__(self, target):
+        self.target = _FakeTarget(target)
+
+
+class _FakeAnswer:
+    def __init__(self, target):
+        self._target = target
+
+    def __getitem__(self, index):
+        assert index == 0
+        return _FakeRdata(self._target)
+
+
+def test_system_resolver_uses_real_cname_query(monkeypatch):
+    """With dnspython present, cname() issues a CNAME query and returns
+    the record's target — including for a dangling target that no longer
+    resolves (the case gethostbyname_ex() can never see). The stdlib
+    lookup must not be consulted at all on this path."""
+    import dns.resolver
+
+    def fake_resolve(name, rdtype):
+        assert rdtype == "CNAME"
+        return _FakeAnswer("old.azurewebsites.net.")
+
+    monkeypatch.setattr(dns.resolver, "resolve", fake_resolve)
+    monkeypatch.setattr(checker, "_HAS_DNSPYTHON", True)
+    monkeypatch.setattr(
+        "socket.gethostbyname_ex",
+        lambda host: (_ for _ in ()).throw(AssertionError("stdlib must not be used")),
+    )
+    assert checker.SystemResolver().cname("old.example.com") == "old.azurewebsites.net"
+
+
+def test_system_resolver_falls_back_when_cname_query_fails(monkeypatch):
+    """A failed CNAME query at the transport level falls back to the
+    stdlib alias lookup instead of raising."""
+    import dns.resolver
+
+    def fake_resolve(name, rdtype):
+        raise dns.resolver.NoNameservers(request=None, errors={})
+
+    monkeypatch.setattr(dns.resolver, "resolve", fake_resolve)
+    monkeypatch.setattr(checker, "_HAS_DNSPYTHON", True)
+    monkeypatch.setattr(
+        "socket.gethostbyname_ex",
+        lambda host: (host, ["alias.example.net"], ["93.184.216.34"]))
+    assert checker.SystemResolver().cname("x.example.com") == "alias.example.net"
+
+
+def test_system_resolver_falls_back_when_dnspython_absent(monkeypatch):
+    """Without dnspython installed, cname() uses the stdlib alias lookup."""
+    monkeypatch.setattr(checker, "_HAS_DNSPYTHON", False)
+    monkeypatch.setattr(
+        "socket.gethostbyname_ex",
+        lambda host: (host, ["alias.example.net"], ["93.184.216.34"]))
+    assert checker.SystemResolver().cname("x.example.com") == "alias.example.net"
+
+
+def test_system_resolver_returns_none_when_nothing_resolves(monkeypatch):
+    monkeypatch.setattr(checker, "_HAS_DNSPYTHON", False)
+    monkeypatch.setattr(
+        "socket.gethostbyname_ex",
+        lambda host: (_ for _ in ()).throw(socket.gaierror("Name or service not known")))
+    assert checker.SystemResolver().cname("gone.example.com") is None

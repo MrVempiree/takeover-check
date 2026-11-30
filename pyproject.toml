@@ -8,6 +8,7 @@ version = "1.0.0"
 description = "Subdomain takeover fingerprint checker for authorised web security testing"
 readme = "README.md"
 requires-python = ">=3.9"
+dependencies = ["dnspython>=2"]
 license = { text = "MIT" }
 authors = [
     { name = "Lavish Gangwar" }

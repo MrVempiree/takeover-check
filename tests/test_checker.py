@@ -175,3 +175,77 @@ def test_result_to_dict_shape():
     assert data["status"] == "claimed"
     assert set(data) == {"subdomain", "cname", "service", "status",
                          "evidence", "remediation"}
+
+
+# --- SystemResolver.cname: real CNAME queries -------------------------------
+
+class _FakeTarget:
+    def __init__(self, text):
+        self._text = text
+
+    def to_text(self):
+        return self._text
+
+
+class _FakeRdata:
+    """Stands in for a dnspython CNAME rdata: has a .target name."""
+
+    def __init__(self, target):
+        self.target = _FakeTarget(target)
+
+
+class _FakeAnswer:
+    def __init__(self, target):
+        self._target = target
+
+    def __getitem__(self, index):
+        assert index == 0
+        return _FakeRdata(self._target)
+
+
+def test_system_resolver_cname_uses_real_dns_query(monkeypatch):
+    """cname() issues a real CNAME query (dnspython), not gethostbyname_ex
+    aliases: a CNAME the stdlib would hide is still returned."""
+    import dns.resolver
+
+    calls = []
+
+    def fake_resolve(name, rdtype):
+        calls.append((name, rdtype))
+        return _FakeAnswer("user.github.io.")
+
+    monkeypatch.setattr(dns.resolver, "resolve", fake_resolve)
+    monkeypatch.setattr("takeover_check.checker._HAS_DNSPYTHON", True)
+    assert checker.SystemResolver().cname("blog.example.com") == \
+        "user.github.io"
+    assert calls == [("blog.example.com", "CNAME")]
+
+
+def test_system_resolver_cname_no_answer_returns_none(monkeypatch):
+    """A definitive NoAnswer is trusted: no stdlib fallback is attempted."""
+    import dns.resolver
+
+    def fake_resolve(name, rdtype):
+        raise dns.resolver.NoAnswer()
+
+    monkeypatch.setattr(dns.resolver, "resolve", fake_resolve)
+    monkeypatch.setattr("takeover_check.checker._HAS_DNSPYTHON", True)
+    assert checker.SystemResolver().cname("plain.example.com") is None
+
+
+def test_system_resolver_cname_falls_back_on_transport_error(monkeypatch):
+    """If the DNS query fails at the transport level (e.g. no nameserver
+    answers), cname() falls back to the stdlib aliases as best effort."""
+    import dns.resolver
+    import socket
+
+    def fake_resolve(name, rdtype):
+        raise dns.resolver.NoNameservers(request=None, errors={})
+
+    monkeypatch.setattr(dns.resolver, "resolve", fake_resolve)
+    monkeypatch.setattr("takeover_check.checker._HAS_DNSPYTHON", True)
+    monkeypatch.setattr(
+        socket, "gethostbyname_ex",
+        lambda host: ("blog.example.com", ["user.github.io"], ["93.184.0.1"]))
+    assert checker.SystemResolver().cname("blog.example.com") == \
+        "user.github.io"

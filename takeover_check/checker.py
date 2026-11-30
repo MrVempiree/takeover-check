@@ -23,17 +23,47 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Tuple
 
+try:
+    import dns.exception
+    import dns.resolver
+    _HAS_DNSPYTHON = True
+except ImportError:  # pragma: no cover - exercised by the fallback tests
+    dns = None  # type: ignore[assignment]
+    _HAS_DNSPYTHON = False
+
 from .fingerprints import Fingerprint, load_fingerprints, match_service
 
 HttpGetFn = Callable[[str], Tuple[int, str]]
 
 
 class SystemResolver:
-    """DNS resolution built on the standard library."""
+    """DNS resolution.
+
+    ``cname()`` performs a real CNAME query (dnspython) instead of relying
+    on ``socket.gethostbyname_ex()`` aliases: the stdlib resolver only
+    exposes aliases it happens to see while resolving an A/AAAA record,
+    so CNAMEs it hides are missed or misreported. If dnspython is
+    unavailable, or the query itself fails at the transport level
+    (timeout, no nameserver answering), it falls back to the stdlib
+    aliases as a best-effort answer rather than failing outright. A
+    definitive "no such record" answer (NoAnswer / NXDOMAIN) is trusted
+    and returns ``None`` without falling back.
+    """
 
     def cname(self, host: str) -> Optional[str]:
+        name = host.rstrip(".")
+        if _HAS_DNSPYTHON:
+            try:
+                answers = dns.resolver.resolve(name, "CNAME")
+                target = answers[0].target.to_text().rstrip(".")
+                return target or None
+            except (dns.resolver.NoAnswer, dns.resolver.NXDOMAIN,
+                    UnicodeError):
+                return None
+            except Exception:
+                pass  # transport failure: fall through to stdlib fallback
         try:
-            _, aliases, _ = socket.gethostbyname_ex(host)
+            _, aliases, _ = socket.gethostbyname_ex(name)
         except (socket.gaierror, UnicodeError):
             return None
         return aliases[0] if aliases else None
