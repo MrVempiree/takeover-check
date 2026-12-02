@@ -167,6 +167,17 @@ def check_subdomain(subdomain: str, resolver,
             REMEDIATION_UNKNOWN)
 
     status, body = http_get_fn(subdomain)
+    if status == 0:
+        # http_get() returns 0 only when both HTTPS and HTTP failed: the
+        # service never answered at all, so "claimed" would be a lie.
+        # Inconclusive — the resource may or may not still exist.
+        return Result(
+            subdomain, cname, entry.service, "unknown",
+            f"CNAME points to {entry.service} but the service could not "
+            "be reached (HTTP probe returned status 0 — both HTTPS and "
+            "HTTP failed), so it cannot be confirmed that the resource "
+            "still exists.",
+            REMEDIATION_UNKNOWN)
     matched = entry.match_body(body)
     if matched:
         return Result(

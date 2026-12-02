@@ -54,6 +54,30 @@ def test_match_service_no_match():
     assert match_service("hosting-provider.net", FPS) is None
 
 
+def test_match_service_evil_suffix_does_not_match():
+    """TC-01: the suffix must be end-anchored — a lookalike domain that
+    merely contains the suffix must not match the service."""
+    for cname in ("user.github.io.evil.com",
+                  "app.herokuapp.com.evil.com",
+                  "site.azurewebsites.net.evil.com",
+                  "bucket.s3-website.evil.com"):
+        assert match_service(cname, FPS) is None, cname
+
+
+def test_match_service_partial_label_suffix_still_matches():
+    """TC-01: the documented partial-label behaviour is kept —
+    's3-website' matches the regional S3 website endpoint."""
+    assert match_service(
+        "bucket.s3-website-us-east-1.amazonaws.com", FPS).service \
+        == "Amazon S3"
+
+
+def test_match_service_hyphen_continuation_only_for_partial_label():
+    """A dotted suffix is a complete domain suffix: 'github.io' followed
+    by a hyphen is a different domain, not GitHub Pages."""
+    assert match_service("x.github.io-attacker.com", FPS) is None
+
+
 def test_fingerprint_body_matching():
     entry = match_service("user.github.io", FPS)
     assert entry.match_body("...There isn't a GitHub Pages site here...") \
