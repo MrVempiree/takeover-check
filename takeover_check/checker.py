@@ -77,18 +77,28 @@ class SystemResolver:
 
 
 def http_get(host: str, timeout: int = 10) -> Tuple[int, str]:
-    """Fetch http://<host>/ and return (status, body). (0, '') on failure."""
-    req = urllib.request.Request(f"http://{host}/",
-                                 headers={"User-Agent": "takeover-check/1.0"})
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            body = resp.read(8192).decode("utf-8", errors="replace")
-            return resp.status, body
-    except urllib.error.HTTPError as exc:
-        body = exc.read(8192).decode("utf-8", errors="replace") if exc.fp else ""
-        return exc.code, body
-    except Exception:
-        return 0, ""
+    """Fetch https://<host>/, falling back to http://, return (status, body).
+
+    HTTPS is tried first: an HTTPS-only service answers nothing on plain
+    HTTP, so an HTTP-only fetch returns status 0 and the classifier would
+    wrongly report the resource as "claimed". (0, '') only when both
+    schemes fail. An HTTP error status (e.g. 404) is a real answer from
+    the service, so it is returned immediately without falling back.
+    """
+    for scheme in ("https", "http"):
+        req = urllib.request.Request(
+            f"{scheme}://{host}/",
+            headers={"User-Agent": "takeover-check/1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                body = resp.read(8192).decode("utf-8", errors="replace")
+                return resp.status, body
+        except urllib.error.HTTPError as exc:
+            body = exc.read(8192).decode("utf-8", errors="replace") if exc.fp else ""
+            return exc.code, body
+        except Exception:
+            continue  # transport failure on this scheme: try the next one
+    return 0, ""
 
 
 @dataclass

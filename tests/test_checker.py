@@ -249,3 +249,108 @@ def test_system_resolver_cname_falls_back_on_transport_error(monkeypatch):
         lambda host: ("blog.example.com", ["user.github.io"], ["93.184.0.1"]))
     assert checker.SystemResolver().cname("blog.example.com") == \
         "user.github.io"
+
+
+# --- http_get: HTTPS first, HTTP fallback -----------------------------------
+
+class _FakeResponse:
+    def __init__(self, status, body):
+        self.status = status
+        self._body = body.encode("utf-8")
+
+    def read(self, n=-1):
+        return self._body if n == -1 else self._body[:n]
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def _urlopen_stub(monkeypatch, behaviour):
+    """Stub urlopen: behaviour maps scheme -> ('ok', status, body) or
+    ('raise', exception instance); records requested URLs."""
+    import urllib.error
+
+    seen = []
+
+    def fake_urlopen(req, timeout=None):
+        url = req.full_url
+        seen.append(url)
+        scheme = url.split("://", 1)[0]
+        kind = behaviour.get(scheme, ("raise", urllib.error.URLError("down")))
+        if kind[0] == "raise":
+            raise kind[1]
+        return _FakeResponse(kind[1], kind[2])
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    return seen
+
+
+def test_http_get_tries_https_first(monkeypatch):
+    """An HTTPS-only service must be read over HTTPS, not reported as
+    status 0 (which the classifier would read as 'claimed')."""
+    import urllib.error
+
+    seen = _urlopen_stub(monkeypatch, {
+        "https": ("ok", 404, "There isn't a GitHub Pages site here."),
+        "http": ("raise", urllib.error.URLError("no http listener")),
+    })
+    status, body = checker.http_get("blog.example.com")
+    assert status == 404
+    assert "GitHub Pages" in body
+    assert seen == ["https://blog.example.com/"]
+
+
+def test_http_get_falls_back_to_http_when_https_fails(monkeypatch):
+    import urllib.error
+
+    seen = _urlopen_stub(monkeypatch, {
+        "https": ("raise", urllib.error.URLError("TLS handshake failed")),
+        "http": ("ok", 200, "<html>real site</html>"),
+    })
+    status, body = checker.http_get("www.example.com")
+    assert (status, body) == (200, "<html>real site</html>")
+    assert seen == ["https://www.example.com/", "http://www.example.com/"]
+
+
+def test_http_get_returns_zero_only_when_both_schemes_fail(monkeypatch):
+    import urllib.error
+
+    _urlopen_stub(monkeypatch, {
+        "https": ("raise", urllib.error.URLError("down")),
+        "http": ("raise", urllib.error.URLError("down")),
+    })
+    assert checker.http_get("gone.example.com") == (0, "")
+
+
+def test_http_get_https_error_status_is_returned_not_retried(monkeypatch):
+    """A 404 from HTTPS is a real answer from the service: return it
+    instead of falling back to HTTP (which could serve a different site)."""
+    import urllib.error
+
+    seen = _urlopen_stub(monkeypatch, {
+        "https": ("ok", 404, "There isn't a GitHub Pages site here."),
+        "http": ("ok", 200, "<html>someone else's site</html>"),
+    })
+    status, _ = checker.http_get("blog.example.com")
+    assert status == 404
+    assert seen == ["https://blog.example.com/"]
+
+
+def test_http_get_http_error_status_is_returned(monkeypatch):
+    """urllib raises HTTPError for 4xx/5xx: the status and error body are
+    still a real answer, not a transport failure."""
+    import io
+    import urllib.error
+
+    def fake_urlopen(req, timeout=None):
+        raise urllib.error.HTTPError(
+            req.full_url, 404, "Not Found", None,
+            io.BytesIO(b"There isn't a GitHub Pages site here."))
+
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
+    status, body = checker.http_get("blog.example.com")
+    assert status == 404
+    assert "GitHub Pages" in body
