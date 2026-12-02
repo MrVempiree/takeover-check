@@ -91,6 +91,17 @@ def test_netlify_live_site_is_claimed():
     assert result.service == "Netlify"
 
 
+def test_unreachable_service_is_unknown_not_claimed():
+    """TC-02: status 0 means both schemes failed — the service never
+    answered, so the resource cannot be reported as 'claimed'."""
+    resolver = FakeResolver({"blog.example.com": "user.github.io"})
+    result = check("blog.example.com", resolver, http_returning("", 0))
+    assert result.status == "unknown"
+    assert result.service == "GitHub Pages"
+    assert "status 0" in result.evidence
+    assert result.remediation == checker.REMEDIATION_UNKNOWN
+
+
 # --- NXDOMAIN handling -----------------------------------------------------------
 
 def test_azure_dangling_cname_is_vulnerable():

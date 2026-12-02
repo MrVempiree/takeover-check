@@ -29,10 +29,24 @@ class Fingerprint:
     def matches_cname(self, cname: str) -> bool:
         """Label-boundary suffix match: 'user.github.io' matches 'github.io',
         and 'bucket.s3-website-us-east-1.amazonaws.com' matches the partial
-        label 's3-website', while 'notgithub.io' matches neither."""
-        target = "." + cname.rstrip(".").lower()
-        return any(("." + suffix.lower()) in target
-                   for suffix in self.cname_suffixes)
+        label 's3-website', while 'notgithub.io' matches neither — and
+        neither does 'user.github.io.evil.com': the suffix must end the
+        hostname, or continue the same label with a hyphen."""
+        target = cname.rstrip(".").lower()
+        for suffix in self.cname_suffixes:
+            suffix = suffix.lower()
+            if target == suffix or target.endswith("." + suffix):
+                return True
+            # Partial-label suffix (e.g. 's3-website'): the suffix is the
+            # start of a longer label, continued with a hyphen. A dot
+            # after the suffix would mean another label follows, so it
+            # must not match. Hyphen continuation is only allowed for
+            # dotless (partial-label) suffixes: a dotted suffix such as
+            # 'github.io' is a complete domain suffix, so
+            # 'x.github.io-attacker.com' must not match either.
+            if "." not in suffix and ("." + suffix + "-") in target:
+                return True
+        return False
 
     def match_body(self, body: str) -> Optional[str]:
         """Return the matched HTTP fingerprint string, if any."""
