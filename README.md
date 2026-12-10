@@ -79,6 +79,8 @@ pip install -e ".[dev]"
 python -m pytest
 ```
 
+The suite runs fully offline (DNS and HTTP layers are injectable): **49 tests, 49 passing** (verified 10 Dec 2026).
+
 ## ⚠️ Authorised use only
 
 takeover-check is a security assessment tool. Run it **only** against domains you own or have explicit, written permission to assess (for example, in-scope bug-bounty assets). The author accepts no liability for misuse.
