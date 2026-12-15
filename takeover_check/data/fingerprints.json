@@ -1,1 +1,294 @@
-[{"cname_suffixes":["github.io"],"http_fingerprints":["There isn't a GitHub Pages site here"],"notes":"Unclaimed *.github.io target serves GitHub's default 404 page.","nxdomain_vulnerable":false,"service":"GitHub Pages"},{"cname_suffixes":["gitlab.io"],"http_fingerprints":["The page you're looking for could not be found"],"notes":"Unclaimed GitLab Pages site returns the generic GitLab 404 text.","nxdomain_vulnerable":false,"service":"GitLab Pages"},{"cname_suffixes":["herokudns.com","herokuapp.com","herokussl.com"],"http_fingerprints":["No such app"],"notes":"Deleted Heroku apps leave the CNAME answering 'No such app'.","nxdomain_vulnerable":false,"service":"Heroku"},{"cname_suffixes":["s3.amazonaws.com","s3-website"],"http_fingerprints":["NoSuchBucket","The specified bucket does not exist"],"notes":"Deleted S3 website buckets can be re-registered by anyone.","nxdomain_vulnerable":false,"service":"Amazon S3"},{"cname_suffixes":["azurewebsites.net","cloudapp.net","trafficmanager.net"],"http_fingerprints":["404 Web Site not found"],"notes":"Azure names are first-come-first-served; dangling records are claimable.","nxdomain_vulnerable":true,"service":"Microsoft Azure"},{"cname_suffixes":["netlify.app","netlify.com"],"http_fingerprints":["Not Found - Request ID"],"notes":"Removed Netlify sites answer with Netlify's 'Not Found - Request ID' page.","nxdomain_vulnerable":false,"service":"Netlify"},{"cname_suffixes":["vercel-dns.com","now.sh"],"http_fingerprints":["The deployment could not be found","DEPLOYMENT_NOT_FOUND"],"notes":"Deleted Vercel projects return a DEPLOYMENT_NOT_FOUND error.","nxdomain_vulnerable":false,"service":"Vercel"},{"cname_suffixes":["myshopify.com"],"http_fingerprints":["Sorry, this shop is currently unavailable"],"notes":"Closed Shopify stores keep resolving until the DNS record is removed.","nxdomain_vulnerable":false,"service":"Shopify"},{"cname_suffixes":["fastly.net"],"http_fingerprints":["Fastly error: unknown domain"],"notes":"Fastly answers 'unknown domain' for services that no longer exist.","nxdomain_vulnerable":false,"service":"Fastly"},{"cname_suffixes":["bitbucket.io"],"http_fingerprints":["Repository not found"],"notes":"Deleted Bitbucket Cloud websites return 'Repository not found'.","nxdomain_vulnerable":false,"service":"Bitbucket"},{"cname_suffixes":["surge.sh"],"http_fingerprints":["project not found"],"notes":"Removed Surge projects answer 'project not found'.","nxdomain_vulnerable":false,"service":"Surge"},{"cname_suffixes":["pantheonsite.io"],"http_fingerprints":["The gods are wise, but do not know of the site"],"notes":"Pantheon's unknown-site page is a long-standing takeover fingerprint.","nxdomain_vulnerable":false,"service":"Pantheon"},{"cname_suffixes":["ghost.io"],"http_fingerprints":["The thing you were looking for is no longer here"],"notes":"Deleted Ghost(Pro) publications serve this message on custom domains.","nxdomain_vulnerable":false,"service":"Ghost"},{"cname_suffixes":["tumblr.com"],"http_fingerprints":["There's nothing here."],"notes":"Deleted Tumblr blogs answer 'There's nothing here.' on custom domains.","nxdomain_vulnerable":false,"service":"Tumblr"},{"cname_suffixes":["fly.dev"],"http_fingerprints":[],"notes":"Fly.io takeover is signalled by a dangling (NXDOMAIN) CNAME target.","nxdomain_vulnerable":true,"service":"Fly.io"}]
+[
+  {
+    "service": "GitHub Pages",
+    "cname_suffixes": [
+      "github.io"
+    ],
+    "http_fingerprints": [
+      "There isn't a GitHub Pages site here"
+    ],
+    "nxdomain_vulnerable": false,
+    "notes": "Unclaimed *.github.io target serves GitHub's default 404 page."
+  },
+  {
+    "service": "GitLab Pages",
+    "cname_suffixes": [
+      "gitlab.io"
+    ],
+    "http_fingerprints": [
+      "The page you're looking for could not be found"
+    ],
+    "nxdomain_vulnerable": false,
+    "notes": "Unclaimed GitLab Pages site returns the generic GitLab 404 text."
+  },
+  {
+    "service": "Heroku",
+    "cname_suffixes": [
+      "herokudns.com",
+      "herokuapp.com",
+      "herokussl.com"
+    ],
+    "http_fingerprints": [
+      "No such app"
+    ],
+    "nxdomain_vulnerable": false,
+    "notes": "Deleted Heroku apps leave the CNAME answering 'No such app'."
+  },
+  {
+    "service": "Amazon S3",
+    "cname_suffixes": [
+      "s3.amazonaws.com",
+      "s3-website"
+    ],
+    "http_fingerprints": [
+      "NoSuchBucket",
+      "The specified bucket does not exist"
+    ],
+    "nxdomain_vulnerable": false,
+    "notes": "Deleted S3 website buckets can be re-registered by anyone."
+  },
+  {
+    "service": "Microsoft Azure",
+    "cname_suffixes": [
+      "azurewebsites.net",
+      "cloudapp.net",
+      "trafficmanager.net",
+      "cloudapp.azure.com",
+      "azureedge.net",
+      "blob.core.windows.net",
+      "azure-api.net"
+    ],
+    "http_fingerprints": [
+      "404 Web Site not found"
+    ],
+    "nxdomain_vulnerable": true,
+    "notes": "Azure names are first-come-first-served across App Service, CloudApp, CDN (azureedge.net), Blob Storage and API Management; dangling records are claimable."
+  },
+  {
+    "service": "Netlify",
+    "cname_suffixes": [
+      "netlify.app",
+      "netlify.com"
+    ],
+    "http_fingerprints": [
+      "Not Found - Request ID"
+    ],
+    "nxdomain_vulnerable": false,
+    "notes": "Removed Netlify sites answer with Netlify's 'Not Found - Request ID' page."
+  },
+  {
+    "service": "Vercel",
+    "cname_suffixes": [
+      "vercel-dns.com",
+      "now.sh"
+    ],
+    "http_fingerprints": [
+      "The deployment could not be found",
+      "DEPLOYMENT_NOT_FOUND"
+    ],
+    "nxdomain_vulnerable": false,
+    "notes": "Deleted Vercel projects return a DEPLOYMENT_NOT_FOUND error."
+  },
+  {
+    "service": "Shopify",
+    "cname_suffixes": [
+      "myshopify.com"
+    ],
+    "http_fingerprints": [
+      "Sorry, this shop is currently unavailable"
+    ],
+    "nxdomain_vulnerable": false,
+    "notes": "Closed Shopify stores keep resolving until the DNS record is removed."
+  },
+  {
+    "service": "Fastly",
+    "cname_suffixes": [
+      "fastly.net"
+    ],
+    "http_fingerprints": [
+      "Fastly error: unknown domain"
+    ],
+    "nxdomain_vulnerable": false,
+    "notes": "Fastly answers 'unknown domain' for services that no longer exist."
+  },
+  {
+    "service": "Bitbucket",
+    "cname_suffixes": [
+      "bitbucket.io"
+    ],
+    "http_fingerprints": [
+      "Repository not found"
+    ],
+    "nxdomain_vulnerable": false,
+    "notes": "Deleted Bitbucket Cloud websites return 'Repository not found'."
+  },
+  {
+    "service": "Surge",
+    "cname_suffixes": [
+      "surge.sh"
+    ],
+    "http_fingerprints": [
+      "project not found"
+    ],
+    "nxdomain_vulnerable": false,
+    "notes": "Removed Surge projects answer 'project not found'."
+  },
+  {
+    "service": "Pantheon",
+    "cname_suffixes": [
+      "pantheonsite.io"
+    ],
+    "http_fingerprints": [
+      "The gods are wise, but do not know of the site"
+    ],
+    "nxdomain_vulnerable": false,
+    "notes": "Pantheon's unknown-site page is a long-standing takeover fingerprint."
+  },
+  {
+    "service": "Ghost",
+    "cname_suffixes": [
+      "ghost.io"
+    ],
+    "http_fingerprints": [
+      "The thing you were looking for is no longer here"
+    ],
+    "nxdomain_vulnerable": false,
+    "notes": "Deleted Ghost(Pro) publications serve this message on custom domains."
+  },
+  {
+    "service": "Tumblr",
+    "cname_suffixes": [
+      "tumblr.com"
+    ],
+    "http_fingerprints": [
+      "There's nothing here."
+    ],
+    "nxdomain_vulnerable": false,
+    "notes": "Deleted Tumblr blogs answer 'There's nothing here.' on custom domains."
+  },
+  {
+    "service": "Fly.io",
+    "cname_suffixes": [
+      "fly.dev"
+    ],
+    "http_fingerprints": [],
+    "nxdomain_vulnerable": true,
+    "notes": "Fly.io takeover is signalled by a dangling (NXDOMAIN) CNAME target."
+  },
+  {
+    "service": "WordPress.com",
+    "cname_suffixes": [
+      "wordpress.com"
+    ],
+    "http_fingerprints": [
+      "Do you want to register"
+    ],
+    "nxdomain_vulnerable": false,
+    "vulnerable_statuses": [
+      200,
+      404
+    ],
+    "notes": "Unclaimed *.wordpress.com name offers registration of the blog name."
+  },
+  {
+    "service": "Zendesk",
+    "cname_suffixes": [
+      "zendesk.com"
+    ],
+    "http_fingerprints": [
+      "Help Center Closed"
+    ],
+    "nxdomain_vulnerable": false,
+    "vulnerable_statuses": [
+      200,
+      404
+    ],
+    "notes": "Closed Zendesk help centres serve 'Help Center Closed' on the custom domain."
+  },
+  {
+    "service": "ReadMe",
+    "cname_suffixes": [
+      "readme.io"
+    ],
+    "http_fingerprints": [
+      "Project doesnt exist... yet!"
+    ],
+    "nxdomain_vulnerable": false,
+    "notes": "Deleted ReadMe projects answer 'Project doesnt exist... yet!'."
+  },
+  {
+    "service": "Webflow",
+    "cname_suffixes": [
+      "proxy-ssl.webflow.com"
+    ],
+    "http_fingerprints": [
+      "The page you are looking for doesn't exist or has been moved"
+    ],
+    "nxdomain_vulnerable": false,
+    "notes": "Removed Webflow sites CNAME to proxy-ssl.webflow.com and serve this 404 text."
+  },
+  {
+    "service": "Unbounce",
+    "cname_suffixes": [
+      "unbouncepages.com"
+    ],
+    "http_fingerprints": [
+      "The requested URL was not found on this server"
+    ],
+    "nxdomain_vulnerable": false,
+    "notes": "Deleted Unbounce landing pages answer with this not-found text."
+  },
+  {
+    "service": "Acquia",
+    "cname_suffixes": [
+      "acquia-sites.com"
+    ],
+    "http_fingerprints": [
+      "The site you are looking for could not be found"
+    ],
+    "nxdomain_vulnerable": false,
+    "notes": "Removed Acquia sites serve this could-not-be-found page."
+  },
+  {
+    "service": "Help Scout Docs",
+    "cname_suffixes": [
+      "helpscoutdocs.com"
+    ],
+    "http_fingerprints": [
+      "No settings were found for this company"
+    ],
+    "nxdomain_vulnerable": false,
+    "notes": "Deleted Help Scout docs sites answer 'No settings were found for this company'."
+  },
+  {
+    "service": "Squarespace",
+    "cname_suffixes": [
+      "ext-cust.squarespace.com"
+    ],
+    "http_fingerprints": [
+      "No Such Account"
+    ],
+    "nxdomain_vulnerable": false,
+    "notes": "Custom domains CNAME to ext-cust.squarespace.com; a removed site answers 'No Such Account'."
+  },
+  {
+    "service": "Freshdesk",
+    "cname_suffixes": [
+      "freshdesk.com"
+    ],
+    "http_fingerprints": [
+      "There is no helpdesk here"
+    ],
+    "nxdomain_vulnerable": false,
+    "notes": "Deleted Freshdesk helpdesks answer 'There is no helpdesk here'."
+  },
+  {
+    "service": "AWS Elastic Beanstalk",
+    "cname_suffixes": [
+      "elasticbeanstalk.com"
+    ],
+    "http_fingerprints": [],
+    "nxdomain_vulnerable": true,
+    "notes": "Deleted Elastic Beanstalk environments leave a dangling (NXDOMAIN) CNAME target that can be re-created."
+  }
+]
