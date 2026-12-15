@@ -11,6 +11,15 @@ against the bundled fingerprint dataset, and then classifies it:
 - ``unknown`` — no CNAME, an unrecognised target, or an inconclusive
   result that needs manual review.
 
+CNAME chains are followed (bounded, with loop detection): a subdomain
+pointing at an intermediate host that in turn CNAMEs to a deleted
+service resource is just as takeover-able as a direct CNAME. A body
+signature only counts as ``vulnerable`` on a status the service is
+documented to serve its unclaimed-resource page with (error statuses
+by default), so a live page merely quoting the signature text is not
+a false positive; likewise a 5xx with no signature is inconclusive
+(``unknown``), not proof the resource is claimed.
+
 DNS and HTTP are injectable callables so the classifier is fully testable
 offline with mocked resolution and responses.
 """
@@ -136,32 +145,70 @@ REMEDIATION_UNKNOWN = (
 )
 
 
+# Real chains are short; the bound only guards against resolver loops
+# and pathological zones, it is not a detection limit in practice.
+MAX_CNAME_CHAIN = 8
+
+
+def resolve_cname_chain(subdomain: str, resolver,
+                        fingerprints: List[Fingerprint]):
+    """Follow the CNAME chain from ``subdomain``.
+
+    Returns ``(chain, entry)`` where ``chain`` is the list of CNAME
+    targets in order (empty when the subdomain has no CNAME) and
+    ``entry`` is the matched fingerprint for the first target that
+    belongs to a known service, or ``None``. Following stops at the
+    first known service (its target is what an attacker would claim),
+    at a host with no further CNAME, on a loop, or after
+    ``MAX_CNAME_CHAIN`` hops.
+    """
+    chain: List[str] = []
+    seen = {subdomain.rstrip(".").lower()}
+    current = subdomain
+    for _ in range(MAX_CNAME_CHAIN):
+        target = resolver.cname(current)
+        if not target:
+            break
+        chain.append(target)
+        entry = match_service(target, fingerprints)
+        if entry is not None:
+            return chain, entry
+        normalised = target.rstrip(".").lower()
+        if normalised in seen:
+            break  # CNAME loop: further hops would repeat forever
+        seen.add(normalised)
+        current = target
+    return chain, None
+
+
 def check_subdomain(subdomain: str, resolver,
                     http_get_fn: HttpGetFn,
                     fingerprints: List[Fingerprint]) -> Result:
-    cname = resolver.cname(subdomain)
-    if not cname:
+    chain, entry = resolve_cname_chain(subdomain, resolver, fingerprints)
+    if not chain:
         return Result(subdomain, None, None, "unknown",
                       "No CNAME record found for this subdomain.",
                       REMEDIATION_UNKNOWN)
 
-    entry = match_service(cname, fingerprints)
+    cname = chain[-1]
+    via = (f" (via CNAME chain {' -> '.join(chain)})"
+           if len(chain) > 1 else "")
     if entry is None:
         return Result(subdomain, cname, None, "unknown",
-                      f"CNAME points to {cname}, which does not match any "
-                      "known takeover-prone service in the dataset.",
+                      f"CNAME points to {cname}{via}, which does not match "
+                      "any known takeover-prone service in the dataset.",
                       REMEDIATION_UNKNOWN)
 
     if not resolver.resolves(cname):
         if entry.nxdomain_vulnerable:
             return Result(
                 subdomain, cname, entry.service, "vulnerable",
-                f"CNAME target {cname} ({entry.service}) no longer resolves "
+                f"CNAME target {cname}{via} ({entry.service}) no longer resolves "
                 "(NXDOMAIN). The name can be registered by an attacker.",
                 REMEDIATION_VULNERABLE)
         return Result(
             subdomain, cname, entry.service, "unknown",
-            f"CNAME target {cname} ({entry.service}) does not resolve, but "
+            f"CNAME target {cname}{via} ({entry.service}) does not resolve, but "
             "this service is not normally claimable via NXDOMAIN alone — "
             "verify manually.",
             REMEDIATION_UNKNOWN)
@@ -178,17 +225,43 @@ def check_subdomain(subdomain: str, resolver,
             "HTTP failed), so it cannot be confirmed that the resource "
             "still exists.",
             REMEDIATION_UNKNOWN)
-    matched = entry.match_body(body)
+    matched = entry.match_response(status, body)
     if matched:
         return Result(
             subdomain, cname, entry.service, "vulnerable",
             f"{entry.service} returned its unclaimed-resource signature "
-            f"(HTTP {status}): \"{matched}\"",
+            f"(HTTP {status}){via}: \"{matched}\"",
             REMEDIATION_VULNERABLE)
+
+    quoted = entry.match_body(body)
+    if quoted:
+        # The signature text is present but served with a status the
+        # service does not use for unclaimed resources (e.g. a live
+        # 200 page quoting "No such app"). That is not proof of a
+        # takeover -- and not proof the resource is claimed either.
+        return Result(
+            subdomain, cname, entry.service, "unknown",
+            f"CNAME points to {entry.service}{via} and the response "
+            f"(HTTP {status}) contains the unclaimed-resource signature "
+            f"\"{quoted}\", but {entry.service} does not serve that "
+            "page with this status, so it may be quoted or custom "
+            "content on a claimed resource -- verify manually.",
+            REMEDIATION_UNKNOWN)
+
+    if status >= 500:
+        # A server error with no signature proves neither that the
+        # resource exists nor that it was deleted.
+        return Result(
+            subdomain, cname, entry.service, "unknown",
+            f"CNAME points to {entry.service}{via} but the service "
+            f"returned HTTP {status} without an unclaimed-resource "
+            "signature, so whether the resource still exists cannot "
+            "be confirmed.",
+            REMEDIATION_UNKNOWN)
 
     return Result(
         subdomain, cname, entry.service, "claimed",
-        f"CNAME points to {entry.service} and the service responds "
+        f"CNAME points to {entry.service}{via} and the service responds "
         f"(HTTP {status}) without an unclaimed-resource signature.",
         REMEDIATION_CLAIMED)
 
