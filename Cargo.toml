@@ -1,0 +1,10 @@
+[package]
+name = "takeover-check"
+version = "0.1.0"
+edition = "2021"
+description = "Subdomain takeover checker — dangling CNAMEs pointing at deleted cloud resources, with evidence and remediation. Single binary, zero dependencies"
+license = "MIT"
+repository = "https://github.com/MrVempiree/takeover-check"
+authors = ["Lavish Gangwar"]
+
+[dependencies]
